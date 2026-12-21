@@ -142,3 +142,10 @@ test('clearCaches forgets what was saved but keeps what is waiting to be sent', 
   expect(readCache('couple', 'u1')).toBeNull()
   expect(pendingFor('u1:c1')).toHaveLength(1)
 })
+
+test('applyPending shows the wanted mark as pending', () => {
+  const [on] = applyPending([makeTitle()], [{ id: 'p1', kind: 'wanted', titleId: 't1', wanted: true }], 'u1')
+  expect(on).toMatchObject({ wanted: true, pending: true })
+  const [off] = applyPending([makeTitle({ wanted: true })], [{ id: 'p1', kind: 'wanted', titleId: 't1', wanted: false }], 'u1')
+  expect(off).toMatchObject({ wanted: false, pending: true })
+})

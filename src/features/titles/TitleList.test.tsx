@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   listShared: vi.fn(),
   subscribeShared: vi.fn(),
   setWatched: vi.fn(),
+  setWanted: vi.fn(),
   setMyScore: vi.fn(),
   addSharedItem: vi.fn(),
   fetchNowPlaying: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('./titlesApi', async (importOriginal) => ({
   subscribeTitles: api.subscribeTitles,
   addTitle: api.addTitle,
   setWatched: api.setWatched,
+  setWanted: api.setWanted,
   setMyScore: api.setMyScore,
 }))
 vi.mock('./searchApi', () => ({ searchTitles: api.searchTitles }))
@@ -528,4 +530,49 @@ test('after a change is sent, the card keeps it until the new list arrives', asy
   expect(pendingFor('u1:c1')).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Vistas' }))
   expect(screen.getByText('Mi pobre angelito')).toBeInTheDocument()
+})
+
+const posters = () => [...document.querySelectorAll('.poster-grid .tile > strong')].map((e) => e.textContent)
+
+test('the wanted ones go first in Por ver, framed and named; the order by IMDb keeps them first', async () => {
+  api.listTitles.mockResolvedValue([
+    makeTitle({ id: 'a', title: 'Nueva', imdbRating: '6.0/10' }),
+    makeTitle({ id: 'b', title: 'Mejor', imdbRating: '9.0/10' }),
+    makeTitle({ id: 'c', title: 'Esperada', imdbRating: '5.0/10', wanted: true }),
+  ])
+  const list = renderList()
+  const button = await screen.findByRole('button', { name: /^Ver Esperada.*Muchas ganas de verla/ })
+  expect(button.querySelector('.tile-poster')).toHaveClass('wanted')
+  expect(document.querySelectorAll('.tile-poster.wanted')).toHaveLength(1)
+  expect(posters()).toEqual(['Esperada', 'Nueva', 'Mejor'])
+  list.unmount()
+  renderList({ ...NO_FILTERS, sort: 'imdb' })
+  await screen.findByText('Esperada')
+  expect(posters()).toEqual(['Esperada', 'Mejor', 'Nueva'])
+})
+
+test('in Vistas the mark is not shown and does not change the order', async () => {
+  const seen = { status: 'watched' as const }
+  api.listTitles.mockResolvedValue([
+    makeTitle({ id: 'a', title: 'Vieja', ...seen, watchedAt: '2026-10-01T00:00:00Z', wanted: true }),
+    makeTitle({ id: 'b', title: 'Reciente', ...seen, watchedAt: '2026-10-09T00:00:00Z' }),
+  ])
+  renderList()
+  fireEvent.click(await screen.findByRole('button', { name: 'Vistas' }))
+  expect(posters()).toEqual(['Reciente', 'Vieja'])
+  expect(document.querySelector('.tile-poster.wanted')).toBeNull()
+})
+
+test('a mark made offline shows at once and is sent when the connection is back', async () => {
+  api.listTitles.mockResolvedValue([angelito])
+  api.setWanted.mockRejectedValueOnce(new TitleError('network')).mockRejectedValueOnce(new TitleError('network'))
+  renderList()
+  fireEvent.click(await screen.findByRole('button', { name: /^Ver Mi pobre angelito/ }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Muchas ganas de verla' })))
+  expect(screen.getByRole('button', { name: 'Muchas ganas de verla' })).toHaveAttribute('aria-pressed', 'true')
+  expect(pendingFor('u1:c1')).toMatchObject([{ kind: 'wanted', titleId: 't1', wanted: true }])
+  api.setWanted.mockResolvedValue(undefined)
+  await act(async () => window.dispatchEvent(new Event('online')))
+  expect(api.setWanted).toHaveBeenLastCalledWith('t1', true)
+  expect(pendingFor('u1:c1')).toEqual([])
 })

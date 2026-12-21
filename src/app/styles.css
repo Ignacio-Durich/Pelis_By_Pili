@@ -10,6 +10,7 @@
   --surface: #2a2a45;
   --border: #44446a;
   --accent: #ffb703;
+  --gold: #dda20c;
   --on-accent: #1b1b2f;
   --text: #f4f4f8;
   --muted: #b8b8d0;
@@ -297,6 +298,11 @@ button.remove {
   background: var(--surface);
 }
 
+/* Muchas ganas de verla: marco dorado, igual en todos los temas. */
+.tile-poster.wanted {
+  box-shadow: 0 0 0 3px var(--gold);
+}
+
 .tile-poster img {
   display: block;
   width: 100%;
@@ -545,6 +551,21 @@ button.secondary {
   border: 1px solid var(--border);
   color: inherit;
   font-weight: normal;
+}
+
+button.want {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button.want[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+
+button.want[aria-pressed='true'] svg {
+  color: var(--gold);
+  fill: currentColor;
 }
 
 .our-scores {

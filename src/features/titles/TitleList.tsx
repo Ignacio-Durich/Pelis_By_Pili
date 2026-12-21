@@ -6,7 +6,7 @@ import { SharedInbox } from '../shared/SharedInbox'
 import { useShared } from '../shared/useShared'
 import { AddTitle } from './AddTitle'
 import { ClearSearch } from './ClearSearch'
-import { filterOptions, matchesFilters, matchesQuery, NO_FILTERS, type Filters } from './filters'
+import { filterOptions, matchesFilters, matchesQuery, NO_FILTERS, sortToWatch, type Filters } from './filters'
 import { FiltersPanel } from './FiltersPanel'
 import { PosterTile } from './PosterTile'
 import { formatScore, imdbScore } from './ratings'
@@ -57,13 +57,13 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
   if (adding)
     return <AddTitle coupleId={coupleId} titles={titles ?? []} shared={adding.shared} onClose={() => backToList(() => setAdding(false))} />
 
-  // "Por ver": del más nuevo al más viejo (como llega). "Vistas": la vista más reciente primero.
   const inTab = titles?.filter((t) => t.status === tab)
   // Los filtros valen para "Por ver" (y la ruleta); "Vistas" se ve entera.
   const filtered = inTab?.filter((t) => tab === 'watched' || matchesFilters(t, filters))
-  const shown = filtered
-    ?.filter((t) => matchesQuery(t, query))
-    .sort((a, b) => (tab === 'watched' ? (b.watchedAt ?? '').localeCompare(a.watchedAt ?? '') : 0))
+  const found = filtered?.filter((t) => matchesQuery(t, query))
+  // "Vistas": la vista más reciente primero.
+  const shown =
+    tab === 'watched' ? found?.sort((a, b) => (b.watchedAt ?? '').localeCompare(a.watchedAt ?? '')) : found && sortToWatch(found, filters.sort)
 
   const emptyText =
     tab === 'watched'
@@ -102,6 +102,7 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
             options={filterOptions(inTab ?? [])}
             count={{ matching: shown?.length ?? 0, total: inTab?.length ?? 0 }}
             onChange={onFiltersChange}
+            sortable
           />
         )}
       </div>
@@ -166,7 +167,7 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
               }
             >
               <span className="visually-hidden">Ver </span>
-              <PosterTile title={t.title} posterPath={t.posterPath} imdb={imdbScore(t.imdbRating)} inTheaters={t.inTheaters}>
+              <PosterTile title={t.title} posterPath={t.posterPath} imdb={imdbScore(t.imdbRating)} inTheaters={t.inTheaters} wanted={t.wanted && t.status === 'to_watch'}>
                 <small>{t.status === 'watched' ? ourScores(t) : posterLine(t.year, t.mediaType, t.runtime)}</small>
                 {t.pending && (
                   <span className="tile-corner">

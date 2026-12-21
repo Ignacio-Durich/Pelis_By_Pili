@@ -103,3 +103,14 @@ test('the filters counter region exists before any filter is on', () => {
   render(<FiltersPanel value={NO_FILTERS} options={{ genres: [], platforms: [] }} count={{ matching: 1, total: 1 }} onChange={() => {}} />)
   expect(document.querySelector('.filters [aria-live]')).not.toBeNull()
 })
+
+test('the order is offered only where the list is shown', () => {
+  const props = { value: NO_FILTERS, options: { genres: [], platforms: [] }, count: { matching: 1, total: 1 }, onChange }
+  const { rerender } = render(<FiltersPanel {...props} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+  expect(screen.queryByRole('button', { name: 'Puntaje IMDb' })).not.toBeInTheDocument()
+  rerender(<FiltersPanel {...props} sortable />)
+  expect(screen.getByRole('button', { name: 'Más nuevas' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Puntaje IMDb' }))
+  expect(onChange).toHaveBeenLastCalledWith({ ...NO_FILTERS, sort: 'imdb' })
+})

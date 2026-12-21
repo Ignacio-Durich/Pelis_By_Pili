@@ -35,11 +35,12 @@ export function clearCaches(): void {
 // (faltan en los anotados antes de la etapa 12).
 export type Pending = (
   | { id: string; kind: 'watched'; titleId: string; watched: boolean }
+  | { id: string; kind: 'wanted'; titleId: string; wanted: boolean }
   | { id: string; kind: 'score'; titleId: string; score: number; note: string }
   | { id: string; kind: 'later'; query: string; note: string }
 ) & { attempts?: number; failedAt?: number }
 
-type NewPending = Pending extends infer P ? (P extends Pending ? Omit<P, 'id' | 'attempts' | 'failedAt'> : never) : never
+export type NewPending = Pending extends infer P ? (P extends Pending ? Omit<P, 'id' | 'attempts' | 'failedAt'> : never) : never
 
 // Un error desconocido del servidor también se ve como "sin red" (callRpc no lo distingue): sin tope,
 // ese pendiente trababa a los de atrás para siempre. Con la cola se intenta después de cada carga
@@ -137,7 +138,7 @@ export function flushPending(owner: string, send: (item: Pending) => Promise<voi
   return run
 }
 
-// La lista como va a quedar: vista o no vista y el puntaje propio, marcados como pendientes.
+// La lista como va a quedar: vista o no vista, las ganas de verla y el puntaje propio, marcados como pendientes.
 export function applyPending(titles: Title[], pending: Pending[], userId: string): (Title & { pending?: boolean })[] {
   return titles.map((title) => {
     const mine = pending.filter((p) => p.kind !== 'later' && p.titleId === title.id)
@@ -146,6 +147,8 @@ export function applyPending(titles: Title[], pending: Pending[], userId: string
     for (const p of mine) {
       if (p.kind === 'watched') {
         shown = { ...shown, status: p.watched ? 'watched' : 'to_watch', watchedAt: p.watched ? (shown.watchedAt ?? new Date().toISOString()) : null }
+      } else if (p.kind === 'wanted') {
+        shown = { ...shown, wanted: p.wanted }
       } else if (p.kind === 'score') {
         const score = { userId, score: p.score, note: p.note.trim() || null, updatedAt: new Date().toISOString() }
         shown = { ...shown, scores: [...shown.scores.filter((s) => s.userId !== userId), score] }

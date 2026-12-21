@@ -17,7 +17,7 @@ vi.mock('../../lib/supabase', () => ({
 }))
 
 import type { SearchResult } from '../../../supabase/functions/tmdb-search/lib.ts'
-import { addTitle, listTitles, removeTitle, setMyScore, setWatched, subscribeTitles, TitleError } from './titlesApi'
+import { addTitle, listTitles, removeTitle, setMyScore, setWanted, setWatched, subscribeTitles, TitleError } from './titlesApi'
 
 const row = {
   id: 't1',
@@ -41,6 +41,7 @@ const row = {
   genres: ['Comedia', 'Familia'],
   streaming: null,
   details_updated_at: '2026-10-07T22:00:00Z',
+  wanted: true,
   title_scores: [
     { user_id: 'u1', score: '8.75', note: 'Buenísima', updated_at: '2026-10-07T21:00:00Z' },
     { user_id: 'u2', score: 6, note: null, updated_at: '2026-10-07T21:05:00Z' },
@@ -103,6 +104,7 @@ test('listTitles maps the rows, filters by couple and orders newest first', asyn
       genres: ['Comedia', 'Familia'],
       streaming: [],
       detailsUpdatedAt: '2026-10-07T22:00:00Z',
+      wanted: true,
     },
   ])
   expect(db.query.select).toHaveBeenCalledWith('*, title_scores(user_id, score, note, updated_at)')
@@ -177,8 +179,10 @@ test('reloads when the server is listening to the database, not merely when the 
   expect(onChange).toHaveBeenCalledTimes(1)
 })
 
-test('setWatched and setMyScore call their functions', async () => {
+test('setWatched, setWanted and setMyScore call their functions', async () => {
   db.rpc.mockResolvedValue({ data: null, error: null })
+  await setWanted('t1', true)
+  expect(db.rpc).toHaveBeenLastCalledWith('set_wanted', { p_title_id: 't1', p_wanted: true })
   await setWatched('t1', true)
   expect(db.rpc).toHaveBeenLastCalledWith('set_watched', { p_title_id: 't1', p_watched: true })
   await setMyScore('t1', 8.75, 'buena')

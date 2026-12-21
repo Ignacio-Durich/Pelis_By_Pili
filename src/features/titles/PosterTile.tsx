@@ -9,15 +9,17 @@ type Props = {
   inTheaters?: boolean
   // Recién agregada desde Descubrir: un ✓ sobre el póster.
   marked?: boolean
+  // Con muchas ganas de verla: marco dorado.
+  wanted?: boolean
   children?: ReactNode
 }
 
 // Un título en las grillas de pósters (Lista, Descubrir). El chip va después del nombre en el
 // HTML, así el lector de pantalla dice primero el título, aunque se vea encima del póster.
-export function PosterTile({ title, posterPath, imdb, inTheaters, marked, children }: Props) {
+export function PosterTile({ title, posterPath, imdb, inTheaters, marked, wanted, children }: Props) {
   return (
     <div className="tile">
-      <div className="tile-poster">
+      <div className={wanted ? 'tile-poster wanted' : 'tile-poster'}>
         {posterPath && <img src={`https://image.tmdb.org/t/p/w342${posterPath}`} alt="" loading="lazy" />}
         {marked && (
           <span className="tile-check">
@@ -32,6 +34,7 @@ export function PosterTile({ title, posterPath, imdb, inTheaters, marked, childr
       ) : (
         inTheaters && <span className="tile-badge">En cines</span>
       )}
+      {wanted && <span className="visually-hidden"> Muchas ganas de verla</span>}
     </div>
   )
 }

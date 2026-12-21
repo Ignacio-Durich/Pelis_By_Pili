@@ -5,10 +5,11 @@ import { SimilarTitles } from '../discover/SimilarTitles'
 import { fetchTitleDetail, type Provider, type TitleDetail as Detail } from './detailApi'
 import { MyScore } from './MyScore'
 import { formatScore, imdbScore, metacriticScore, ratingsDate, rtScore, tmdbScore } from './ratings'
-import { enqueue, pendingFor } from '../../lib/offline'
+import { Icon } from '../../lib/icons'
+import { enqueue, pendingFor, type NewPending } from '../../lib/offline'
 import { kindLine, peopleLine } from './titleText'
-import { removeTitle, setWatched, type Title } from './titlesApi'
-import { isNetworkError, usePendingOwner } from './useTitles'
+import { removeTitle, type Title } from './titlesApi'
+import { isNetworkError, send, usePendingOwner } from './useTitles'
 
 const groups = [
   ['subscription', 'Suscripción'],
@@ -33,8 +34,8 @@ export function TitleDetail({
   const nameOf = useMemberName()
   const { members } = useCouple()
   const userId = useUserId()
-  const [watchFailed, setWatchFailed] = useState(false)
-  const [watchQueued, setWatchQueued] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [saveQueued, setSaveQueued] = useState(false)
   const owner = usePendingOwner()
   const [detail, setDetail] = useState<Detail | null>(null)
   const [failed, setFailed] = useState(false)
@@ -72,26 +73,28 @@ export function TitleDetail({
   const people = peopleLine(title.mediaType, title.director)
   const showOriginal = title.originalTitle && title.originalTitle.toLowerCase() !== title.title.toLowerCase()
 
-  async function toggleWatched(watched: boolean) {
+  const toggleWatched = (watched: boolean) => save({ kind: 'watched', titleId: title.id, watched })
+
+  async function save(change: NewPending) {
     if (busy) return
-    setWatchFailed(false)
-    setWatchQueued(false)
+    setSaveFailed(false)
+    setSaveQueued(false)
     // Si ya hay algo esperando, esto va detrás (así se manda en orden).
     if (pendingFor(owner).length > 0) {
-      enqueue(owner, { kind: 'watched', titleId: title.id, watched })
-      setWatchQueued(true)
+      enqueue(owner, change)
+      setSaveQueued(true)
       return
     }
     setBusy(true)
     try {
-      await setWatched(title.id, watched)
+      await send(change)
       onChanged()
     } catch (e) {
       // Sin red queda pendiente en el celular: la lista ya lo muestra cambiado.
       if (isNetworkError(e)) {
-        enqueue(owner, { kind: 'watched', titleId: title.id, watched })
-        setWatchQueued(true)
-      } else setWatchFailed(true)
+        enqueue(owner, change)
+        setSaveQueued(true)
+      } else setSaveFailed(true)
     } finally {
       setBusy(false)
     }
@@ -159,11 +162,21 @@ export function TitleDetail({
           <button disabled={busy} onClick={() => toggleWatched(true)}>
             Marcar como vista
           </button>
+          {/* Una sola marca para los dos: la lista las pone primero, con marco dorado. */}
+          <button
+            className="secondary want"
+            aria-pressed={!!title.wanted}
+            disabled={busy}
+            onClick={() => save({ kind: 'wanted', titleId: title.id, wanted: !title.wanted })}
+          >
+            <Icon name="heart" />
+            Muchas ganas de verla
+          </button>
           <p>Márquenla como vista para puntuarla.</p>
         </>
       )}
-      {watchFailed && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}
-      {watchQueued && <p>⏳ Se guarda cuando vuelva la conexión</p>}
+      {saveFailed && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}
+      {saveQueued && <p>⏳ Se guarda cuando vuelva la conexión</p>}
 
       {failed && (
         <>

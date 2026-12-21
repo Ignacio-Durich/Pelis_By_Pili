@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { makeTitle } from '../../test/titles'
-import { activeCount, filterOptions, imdbText, IN_THEATERS, markInTheaters, matchesFilters, matchesQuery, NO_FILTERS, runtimeText, YEAR_RANGE, yearText, type Filters } from './filters'
+import { activeCount, filterOptions, imdbText, IN_THEATERS, markInTheaters, matchesFilters, matchesQuery, NO_FILTERS, runtimeText, sortToWatch, YEAR_RANGE, yearText, type Filters } from './filters'
 
 const parasitos = makeTitle({ runtime: 132, imdbRating: '8.5/10', genres: ['Comedia', 'Drama'], streaming: ['Netflix', 'Prime Video'] })
 const dark = makeTitle({ mediaType: 'tv', runtime: 60, imdbRating: '8.7/10', genres: ['Ciencia ficción', 'Drama'], streaming: ['Netflix'] })
@@ -129,4 +129,25 @@ test('the list search ignores accents and case, and looks in the name, the origi
 test('an empty list search lets every title through', () => {
   expect(matchesQuery(makeTitle(), '  ')).toBe(true)
   expect(matchesQuery(makeTitle(), '')).toBe(true)
+})
+
+test('sortToWatch: the wanted ones go first and the rest keeps its order', () => {
+  const list = [makeTitle({ id: 'a' }), makeTitle({ id: 'b', wanted: true }), makeTitle({ id: 'c' }), makeTitle({ id: 'd', wanted: true })]
+  expect(sortToWatch(list, 'newest').map((t) => t.id)).toEqual(['b', 'd', 'a', 'c'])
+})
+
+test('sortToWatch by IMDb: highest first inside each group, and without a score at the end', () => {
+  const list = [
+    makeTitle({ id: 'none' }),
+    makeTitle({ id: 'low', imdbRating: '6.1/10' }),
+    makeTitle({ id: 'wanted-none', wanted: true }),
+    makeTitle({ id: 'high', imdbRating: '8.7/10' }),
+    makeTitle({ id: 'wanted-low', imdbRating: '5.0/10', wanted: true }),
+  ]
+  expect(sortToWatch(list, 'imdb').map((t) => t.id)).toEqual(['wanted-low', 'wanted-none', 'high', 'low', 'none'])
+})
+
+test('the order is not a filter: it hides nothing and does not count', () => {
+  expect(matchesFilters(bare, f({ sort: 'imdb' }))).toBe(true)
+  expect(activeCount(f({ sort: 'imdb' }))).toBe(0)
 })

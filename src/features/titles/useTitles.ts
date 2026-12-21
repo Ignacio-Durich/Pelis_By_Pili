@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBackfillDetails } from './useBackfillDetails'
-import { applyPending, clearDropped, droppedFor, flushPending, pendingFor, readCache, saveCache, subscribePending, type FlushResult, type Pending } from '../../lib/offline'
+import { applyPending, clearDropped, droppedFor, flushPending, pendingFor, readCache, saveCache, subscribePending, type FlushResult, type NewPending, type Pending } from '../../lib/offline'
 import { useUserId } from '../auth/sessionContext'
 import { useCouple } from '../couple/coupleContext'
 import { fetchNowPlaying } from '../discover/discoverApi'
 import { addSharedItem } from '../shared/sharedApi'
 import { markInTheaters } from './filters'
-import { listTitles, setMyScore, setWatched, subscribeTitles, TitleError, type Title } from './titlesApi'
+import { listTitles, setMyScore, setWanted, setWatched, subscribeTitles, TitleError, type Title } from './titlesApi'
 
 export type ShownTitle = Title & { pending?: boolean }
 
@@ -21,8 +21,18 @@ export function usePendingOwner(): string {
 // Un error de red (o del servidor sin código conocido) se reintenta; uno con motivo se descarta.
 export const isNetworkError = (e: unknown) => (e instanceof TitleError && e.kind === 'network') || (e instanceof Error && e.message === 'network')
 
-const send = (p: Pending) =>
-  p.kind === 'watched' ? setWatched(p.titleId, p.watched) : p.kind === 'score' ? setMyScore(p.titleId, p.score, p.note) : addSharedItem(p.query, p.note)
+export function send(p: NewPending): Promise<void> {
+  switch (p.kind) {
+    case 'watched':
+      return setWatched(p.titleId, p.watched)
+    case 'wanted':
+      return setWanted(p.titleId, p.wanted)
+    case 'score':
+      return setMyScore(p.titleId, p.score, p.note)
+    case 'later':
+      return addSharedItem(p.query, p.note)
+  }
+}
 
 export function droppedMessage({ item, error }: Dropped): string {
   if (item.kind === 'later') {

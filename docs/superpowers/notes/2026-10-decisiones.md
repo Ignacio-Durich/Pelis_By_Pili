@@ -338,3 +338,12 @@ Nacho notó que "Para los dos" era casi todo ciencia ficción, aunque de las 32 
 - Las filas se deslizan de costado. Ahí el detalle (ⓘ) se abre debajo de la fila entera, con el nombre del título. Cada fila pide duración e IMDb recién cuando aparece en pantalla, para no pedir los datos de 60 títulos de una.
 - La función sigue devolviendo `forBoth` (ahora mezclada): es lo que usa la app si no hay con qué armar filas, y lo que entiende una app abierta con la versión anterior.
 - Quedaron afuera, por ahora: filas "Más de <director>" (piden más consultas a TMDB), chips de género y "Algo distinto". Las secciones de cada uno siguen siendo una grilla, ya mezclada.
+
+## Muchas ganas de verla y orden por IMDb (2026-12-21)
+
+Pedidos desde Comentarios: Juli (30/11) y Tomás (21/12) querían marcar las que más ganas tienen de ver y que aparezcan arriba; Tomás, además, ordenar por puntaje de IMDb.
+
+- **Una sola marca por título, de los dos** (elección de Tomás): cualquiera la pone o la saca desde el detalle, con el botón "Muchas ganas de verla". Columna `titles.wanted`, que solo cambia la función `set_wanted`. Sin conexión espera en la cola, como "Marcar como vista".
+- En "Por ver" las marcadas van siempre primero, con marco dorado (`--gold`, igual en todos los temas). En Vistas la marca no se ve ni cambia el orden; si el título vuelve a "Por ver", la conserva.
+- **Ordenar por: Más nuevas | Puntaje IMDb**, dentro de Filtros y solo en la Lista (en los juegos no cambia nada). No cuenta como filtro activo; "Limpiar filtros" lo vuelve a "Más nuevas". Las que no tienen puntaje van al final de su grupo.
+- Quedó afuera, por ahora: un filtro "solo las marcadas" (ya están arriba) y que los juegos les den prioridad.

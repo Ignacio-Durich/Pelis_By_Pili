@@ -9,6 +9,8 @@ export type Filters = {
   year: [number, number]
   genres: string[]
   platforms: string[]
+  // El orden de "Por ver": no esconde nada, así que no cuenta como filtro.
+  sort: 'newest' | 'imdb'
 }
 
 // Duración en minutos, de a media hora; el tope (4 h) significa "o más". IMDb de a un punto.
@@ -24,6 +26,7 @@ export const NO_FILTERS: Filters = {
   year: [YEAR_RANGE.min, YEAR_RANGE.max],
   genres: [],
   platforms: [],
+  sort: 'newest',
 }
 
 const isFull = ([low, high]: [number, number], range: { min: number; max: number }) => low === range.min && high === range.max
@@ -46,6 +49,8 @@ export function markInTheaters<T extends Title>(titles: T[], ids: number[] | nul
   return titles.map((t) => ({ ...t, inTheaters: t.mediaType === 'movie' && !!ids?.includes(t.tmdbId) }))
 }
 
+const imdbNumber = (t: Title) => (t.imdbRating ? parseFloat(t.imdbRating) : NaN)
+
 // Con un filtro activo, un título sin ese dato no pasa (con "Netflix" elegido, solo lo que está en Netflix).
 export function matchesFilters(t: Title, f: Filters): boolean {
   if (f.type !== 'all' && t.mediaType !== f.type) return false
@@ -55,7 +60,7 @@ export function matchesFilters(t: Title, f: Filters): boolean {
     if (t.runtime === null || t.runtime < low || (high < RUNTIME_RANGE.max && t.runtime > high)) return false
   }
   if (!isFull(f.imdb, IMDB_RANGE)) {
-    const imdb = t.imdbRating ? parseFloat(t.imdbRating) : NaN
+    const imdb = imdbNumber(t)
     if (!(imdb >= f.imdb[0] && imdb <= f.imdb[1])) return false
   }
   if (!isFull(f.year, YEAR_RANGE)) {
@@ -65,6 +70,13 @@ export function matchesFilters(t: Title, f: Filters): boolean {
   if (f.genres.length > 0 && !f.genres.some((g) => t.genres.includes(g))) return false
   if (f.platforms.length > 0 && !f.platforms.some((p) => (p === IN_THEATERS ? t.inTheaters : t.streaming.includes(p)))) return false
   return true
+}
+
+// "Por ver": las que tienen muchas ganas de ver van primero. "newest" deja el orden en que llega la
+// lista (de la más nueva a la más vieja); por IMDb, las que no tienen puntaje van al final.
+export function sortToWatch<T extends Title>(titles: T[], sort: Filters['sort']): T[] {
+  const imdb = (t: Title) => (sort === 'imdb' ? imdbNumber(t) || 0 : 0)
+  return [...titles].sort((a, b) => Number(b.wanted ?? false) - Number(a.wanted ?? false) || imdb(b) - imdb(a))
 }
 
 const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'es'))

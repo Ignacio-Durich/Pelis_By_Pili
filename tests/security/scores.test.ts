@@ -191,3 +191,22 @@ test('an outsider listening to score deletes learns no user or couple', async ()
   }
   await C.client.removeChannel(channel)
 }, 30_000)
+
+test('wanting to watch is one shared mark that either member sets and clears', async () => {
+  const id = await addTitle(1417)
+  const wanted = async (user: User) => (await user.client.from('titles').select('wanted').eq('id', id).single()).data?.wanted
+  expect(await wanted(A)).toBe(false)
+  expect((await A.client.rpc('set_wanted', { p_title_id: id, p_wanted: true })).error).toBeNull()
+  expect(await wanted(B)).toBe(true)
+  expect((await B.client.rpc('set_wanted', { p_title_id: id, p_wanted: false })).error).toBeNull()
+  expect(await wanted(A)).toBe(false)
+})
+
+test('only members can set the mark, and only through the function', async () => {
+  const id = await addTitle(1418)
+  expect((await C.client.rpc('set_wanted', { p_title_id: id, p_wanted: true })).error?.message).toBe('not_found')
+  expect((await anonClient().rpc('set_wanted', { p_title_id: id, p_wanted: true })).error).not.toBeNull()
+  expect((await A.client.from('titles').update({ wanted: true }).eq('id', id)).error).not.toBeNull()
+  const { data } = await adminClient().from('titles').select('wanted').eq('id', id).single()
+  expect(data?.wanted).toBe(false)
+})

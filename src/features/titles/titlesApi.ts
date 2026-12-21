@@ -27,6 +27,8 @@ export type Title = {
   streaming: string[]
   // Si es una película que hoy está en la cartelera de Argentina (no se guarda: la marca useTitles).
   inTheaters?: boolean
+  // "Muchas ganas de verla": una marca de los dos (falta en las listas guardadas antes de que existiera).
+  wanted?: boolean
   // Quién la dirigió (o creó, si es serie) y cuántas temporadas tiene: los guarda title-detail.
   director: string | null
   seasons: number | null
@@ -64,6 +66,7 @@ type Row = {
   details_updated_at: string | null
   director: string | null
   seasons: number | null
+  wanted: boolean
 }
 
 export async function listTitles(coupleId: string): Promise<Title[]> {
@@ -104,6 +107,7 @@ export async function listTitles(coupleId: string): Promise<Title[]> {
     detailsUpdatedAt: r.details_updated_at,
     director: r.director,
     seasons: r.seasons,
+    wanted: r.wanted,
   }))
 }
 
@@ -131,6 +135,8 @@ const call = (name: string, args: Record<string, unknown>) =>
   callRpc<void, TitleErrorKind>(name, args, ['not_found', 'not_watched', 'invalid_score', 'invalid_note'], (kind) => new TitleError(kind))
 
 export const setWatched = (titleId: string, watched: boolean) => call('set_watched', { p_title_id: titleId, p_watched: watched })
+
+export const setWanted = (titleId: string, wanted: boolean) => call('set_wanted', { p_title_id: titleId, p_wanted: wanted })
 
 export const setMyScore = (titleId: string, score: number, note: string) =>
   call('set_my_score', { p_title_id: titleId, p_score: score, p_note: note })

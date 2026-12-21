@@ -5,6 +5,7 @@ const api = vi.hoisted(() => ({
   fetchTitleDetail: vi.fn(),
   removeTitle: vi.fn(),
   setWatched: vi.fn(),
+  setWanted: vi.fn(),
   setMyScore: vi.fn(),
   fetchSimilar: vi.fn(),
 }))
@@ -18,6 +19,7 @@ vi.mock('./titlesApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./titlesApi')>()),
   removeTitle: api.removeTitle,
   setWatched: api.setWatched,
+  setWanted: api.setWanted,
   setMyScore: api.setMyScore,
 }))
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
@@ -302,4 +304,34 @@ test('the detail shows the runtime like the card does', () => {
   api.fetchTitleDetail.mockReturnValue(new Promise(() => {}))
   renderDetail({ ...parasitos, runtime: 132 })
   expect(screen.getByText('2019 · Película · 2 h 12')).toBeInTheDocument()
+})
+
+test('Muchas ganas de verla marks and unmarks, and only on a title to watch', async () => {
+  api.fetchTitleDetail.mockReturnValue(new Promise(() => {}))
+  api.setWanted.mockResolvedValue(undefined)
+  renderDetail()
+  const off = screen.getByRole('button', { name: 'Muchas ganas de verla' })
+  expect(off).toHaveAttribute('aria-pressed', 'false')
+  await act(async () => fireEvent.click(off))
+  expect(api.setWanted).toHaveBeenLastCalledWith('t1', true)
+  expect(onChanged).toHaveBeenCalledTimes(1)
+  cleanup()
+
+  renderDetail({ ...parasitos, wanted: true })
+  const on = screen.getByRole('button', { name: 'Muchas ganas de verla' })
+  expect(on).toHaveAttribute('aria-pressed', 'true')
+  await act(async () => fireEvent.click(on))
+  expect(api.setWanted).toHaveBeenLastCalledWith('t1', false)
+  cleanup()
+
+  renderDetail({ ...parasitos, wanted: true, status: 'watched', watchedAt: '2026-10-08T20:00:00Z' })
+  expect(screen.queryByRole('button', { name: 'Muchas ganas de verla' })).not.toBeInTheDocument()
+})
+
+test('a failed mark says so', async () => {
+  api.fetchTitleDetail.mockReturnValue(new Promise(() => {}))
+  api.setWanted.mockRejectedValue(new TitleError('not_found'))
+  renderDetail()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Muchas ganas de verla' })))
+  expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
 })

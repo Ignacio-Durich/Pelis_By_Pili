@@ -20,7 +20,14 @@ type Props = {
   // Títulos "Por ver" que cumplen los filtros, de todos los "Por ver".
   count: { matching: number; total: number }
   onChange: (f: Filters) => void
+  // En la Lista también se elige el orden; en los juegos no cambia nada.
+  sortable?: boolean
 }
+
+const sorts = [
+  ['newest', 'Más nuevas'],
+  ['imdb', 'Puntaje IMDb'],
+] as const
 
 const types = [
   ['all', 'Todo'],
@@ -32,7 +39,7 @@ const types = [
 // filtro activo sin botón para apagarlo.
 const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 
-export function FiltersPanel({ value, options, count: { matching, total }, onChange }: Props) {
+export function FiltersPanel({ value, options, count: { matching, total }, onChange, sortable }: Props) {
   const [open, setOpen] = useState(false)
   const active = activeCount(value)
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch })
@@ -48,6 +55,18 @@ export function FiltersPanel({ value, options, count: { matching, total }, onCha
       </small>
       {open && (
         <div className="filters-panel">
+          {sortable && (
+            <>
+              <span>Ordenar por</span>
+              <div className="segmented">
+                {sorts.map(([key, label]) => (
+                  <button key={key} aria-pressed={value.sort === key} onClick={() => set({ sort: key })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <span>Tipo</span>
           <div className="segmented">
             {types.map(([key, label]) => (
