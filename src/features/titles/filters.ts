@@ -74,9 +74,9 @@ export function matchesFilters(t: Title, f: Filters): boolean {
 
 // "Por ver": las que tienen muchas ganas de ver van primero. "newest" deja el orden en que llega la
 // lista (de la más nueva a la más vieja); por IMDb, las que no tienen puntaje van al final.
-export function sortToWatch<T extends Title>(titles: T[], sort: Filters['sort']): T[] {
+export function sortToWatch<T extends Title>(titles: T[], sort: Filters['sort'], first = (t: T) => !!t.wanted): T[] {
   const imdb = (t: Title) => (sort === 'imdb' ? imdbNumber(t) || 0 : 0)
-  return [...titles].sort((a, b) => Number(b.wanted ?? false) - Number(a.wanted ?? false) || imdb(b) - imdb(a))
+  return [...titles].sort((a, b) => Number(first(b)) - Number(first(a)) || imdb(b) - imdb(a))
 }
 
 const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'es'))

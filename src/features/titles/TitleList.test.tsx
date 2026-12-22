@@ -576,3 +576,80 @@ test('a mark made offline shows at once and is sent when the connection is back'
   expect(api.setWanted).toHaveBeenLastCalledWith('t1', true)
   expect(pendingFor('u1:c1')).toEqual([])
 })
+
+const heart = (title: string) => screen.getByRole('button', { name: `Muchas ganas de ver ${title}` })
+const tap = (title: string) => act(async () => fireEvent.click(heart(title)))
+const isOn = (title: string) => heart(title).getAttribute('aria-pressed') === 'true'
+const dune = makeTitle({ id: 'a', title: 'Duna' })
+const heat = makeTitle({ id: 'b', title: 'Heat' })
+
+test('the heart on the poster marks at once, without opening the title or moving it under the finger', async () => {
+  api.listTitles.mockResolvedValue([dune, heat])
+  let answer = () => {}
+  api.setWanted.mockReturnValue(new Promise<void>((r) => (answer = r)))
+  renderList()
+  await screen.findByText('Heat')
+  expect(isOn('Heat')).toBe(false)
+  await tap('Heat')
+  expect(isOn('Heat')).toBe(true)
+  expect(screen.queryByText(/⏳|Guardando/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Volver' })).not.toBeInTheDocument()
+  // Un doble toque no la saca mientras se guarda.
+  await tap('Heat')
+  expect(api.setWanted.mock.calls).toEqual([['b', true]])
+
+  api.listTitles.mockResolvedValue([dune, { ...heat, wanted: true }])
+  await act(async () => answer())
+  expect(isOn('Heat')).toBe(true)
+  expect(posters()).toEqual(['Duna', 'Heat'])
+  // Al volver a la pestaña ya está arriba.
+  fireEvent.click(screen.getByRole('button', { name: 'Vistas' }))
+  expect(screen.queryByRole('button', { name: /^Muchas ganas/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Por ver' }))
+  expect(posters()).toEqual(['Heat', 'Duna'])
+  await tap('Heat')
+  expect(api.setWanted).toHaveBeenLastCalledWith('b', false)
+})
+
+test('coming back to the app also moves the marked ones up', async () => {
+  api.listTitles.mockResolvedValue([dune, heat])
+  api.setWanted.mockResolvedValue(undefined)
+  renderList()
+  await screen.findByText('Heat')
+  api.listTitles.mockResolvedValue([dune, { ...heat, wanted: true }])
+  await tap('Heat')
+  expect(posters()).toEqual(['Duna', 'Heat'])
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  expect(posters()).toEqual(['Heat', 'Duna'])
+})
+
+test('marking two in a row: the list that arrives for the first does not turn off the second', async () => {
+  api.listTitles.mockResolvedValue([dune, heat])
+  api.setWanted.mockImplementation((id: string) => (id === 'a' ? Promise.resolve() : new Promise(() => {})))
+  renderList()
+  await screen.findByText('Heat')
+  await tap('Heat')
+  api.listTitles.mockResolvedValue([{ ...dune, wanted: true }, heat])
+  await tap('Duna')
+  expect([isOn('Duna'), isOn('Heat')]).toEqual([true, true])
+})
+
+test('a heart tapped without connection waits in the queue', async () => {
+  api.listTitles.mockResolvedValue([dune])
+  api.setWanted.mockRejectedValue(new TitleError('network'))
+  renderList()
+  await screen.findByText('Duna')
+  await tap('Duna')
+  expect(isOn('Duna')).toBe(true)
+  expect(pendingFor('u1:c1')).toMatchObject([{ kind: 'wanted', titleId: 'a', wanted: true }])
+})
+
+test('a heart that cannot be saved goes back and says so', async () => {
+  api.listTitles.mockResolvedValue([dune])
+  api.setWanted.mockRejectedValue(new TitleError('not_found'))
+  renderList()
+  await screen.findByText('Duna')
+  await tap('Duna')
+  expect(isOn('Duna')).toBe(false)
+  expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar. Probá de nuevo.')
+})

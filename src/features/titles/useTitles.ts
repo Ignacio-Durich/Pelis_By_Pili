@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBackfillDetails } from './useBackfillDetails'
-import { applyPending, clearDropped, droppedFor, flushPending, pendingFor, readCache, saveCache, subscribePending, type FlushResult, type NewPending, type Pending } from '../../lib/offline'
+import { applyPending, clearDropped, droppedFor, enqueue, flushPending, pendingFor, readCache, saveCache, subscribePending, type FlushResult, type NewPending, type Pending } from '../../lib/offline'
 import { useUserId } from '../auth/sessionContext'
 import { useCouple } from '../couple/coupleContext'
 import { fetchNowPlaying } from '../discover/discoverApi'
@@ -52,6 +52,7 @@ export function useTitles(coupleId: string): {
   titles: ShownTitle[] | null
   offline: boolean
   load: () => void
+  setMark: (titleId: string, wanted: boolean) => Promise<void>
   pending: number
   dropped: Dropped[]
   clearDropped: () => void
@@ -66,6 +67,8 @@ export function useTitles(coupleId: string): {
   const [dropped, setDropped] = useState<Dropped[]>(() => droppedFor(owner))
   // Lo ya mandado sigue aplicado hasta que llega la lista nueva (si no, la tarjeta vuelve un momento a como estaba).
   const [sent, setSent] = useState<Pending[]>([])
+  // Títulos con el corazón guardándose.
+  const saving = useRef(new Set<string>())
   // Para volver a cargar después de mandar lo pendiente (load no se puede llamar a sí mismo).
   const reload = useRef<() => void>(() => {})
   // Solo cuenta la respuesta del último pedido: una carga vieja que llega tarde no pisa la nueva.
@@ -78,7 +81,8 @@ export function useTitles(coupleId: string): {
         if (request !== lastRequest.current) return
         saveCache('titles', coupleId, list)
         setTitles(list)
-        setSent([])
+        // Un corazón que todavía se está guardando no está en esta lista: sigue aplicado.
+        setSent((held) => held.filter((p) => p.kind === 'wanted' && saving.current.has(p.titleId)))
         setOffline(false)
         const sendAndHold = async (p: Pending) => {
           await send(p)
@@ -129,6 +133,39 @@ export function useTitles(coupleId: string): {
     }
   }, [coupleId, owner, load])
 
+  // El corazón de la portada: se ve al instante y se guarda por detrás. Sin red queda pendiente; si
+  // no se pudo guardar por otro motivo, vuelve a como estaba y la promesa falla. Un segundo toque
+  // mientras se guarda no cuenta (un doble toque no lo saca).
+  async function setMark(titleId: string, wanted: boolean) {
+    if (saving.current.has(titleId)) return
+    const change = { kind: 'wanted', titleId, wanted } as const
+    // Si ya hay algo esperando, esto va detrás (así se manda en orden).
+    if (pendingFor(owner).length > 0) {
+      enqueue(owner, change)
+      return
+    }
+    const held: Pending = { ...change, id: crypto.randomUUID() }
+    const release = () => {
+      saving.current.delete(titleId)
+      setSent((all) => all.filter((p) => p !== held))
+    }
+    saving.current.add(titleId)
+    setSent((all) => [...all, held])
+    try {
+      await send(change)
+      // Sigue aplicado hasta que llega la lista nueva.
+      saving.current.delete(titleId)
+      load()
+    } catch (e) {
+      release()
+      if (!isNetworkError(e)) {
+        load()
+        throw e
+      }
+      enqueue(owner, change)
+    }
+  }
+
   // Mientras haya pendientes se reintenta cada tanto (por si la señal vuelve sin avisar).
   const waiting = pending.length > 0
   useEffect(() => {
@@ -146,10 +183,14 @@ export function useTitles(coupleId: string): {
     if (!offline) fetchNowPlaying().then(setInTheaters, () => {})
   }, [offline])
 
+  // Lo ya mandado se ve aplicado, pero sin el ⏳: no está esperando la conexión.
+  const current = titles && applyPending(titles, sent, userId).map((t) => ({ ...t, pending: false }))
+
   return {
-    titles: titles && markInTheaters(applyPending(titles, [...sent, ...pending], userId), inTheaters),
+    titles: current && markInTheaters(applyPending(current, pending, userId), inTheaters),
     offline,
     load,
+    setMark,
     pending: pending.length,
     dropped,
     clearDropped: () => clearDropped(owner),

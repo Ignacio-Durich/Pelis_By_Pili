@@ -271,6 +271,7 @@ button.remove {
 }
 
 .poster-grid > li {
+  position: relative;
   display: block;
   min-width: 0;
 }
@@ -343,6 +344,42 @@ button.remove {
 .tile-corner {
   right: 8px;
   background: var(--bg);
+}
+
+/* Lista: el corazón sobre la portada, a la altura del puntaje. Se toca en 48 px aunque se vea de 36. */
+button.heart {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: #fff;
+}
+
+button.heart span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+}
+
+button.heart[aria-pressed='true'] {
+  color: var(--gold);
+}
+
+button.heart[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* El ⏳ va debajo del corazón. */
+li:has(> button.heart) .tile-corner {
+  top: 50px;
 }
 
 /* Buscador con la ✕ propia encima, abajo a la derecha (a la altura del campo). */
@@ -1429,9 +1466,6 @@ button.platform-option img {
 }
 
 /* Descubrir en grilla: ⓘ y ✕ flotan sobre el póster, arriba a la derecha. */
-.poster-grid > li.rec-item {
-  position: relative;
-}
 
 .poster-grid .rec-item > button.result {
   display: block;

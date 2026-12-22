@@ -18,7 +18,7 @@ import type { Title } from './titlesApi'
 export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFiltersChange: (f: Filters) => void }) {
   const { coupleId, members } = useCouple()
   const nameOf = useMemberName()
-  const { titles, offline, load, pending, dropped, clearDropped } = useTitles(coupleId)
+  const { titles, offline, load, setMark, pending, dropped, clearDropped } = useTitles(coupleId)
   const { items: shared } = useShared(coupleId)
   // false = cerrado; si no, Agregar (con el ítem de la bandeja que se está buscando, si hay).
   const [adding, setAdding] = useState<false | { shared?: SharedItem }>(false)
@@ -33,9 +33,30 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
   // El último título abierto, para avisar si desaparece mientras se lo mira (lo quitó la pareja).
   const opened = useRef<Title | null>(null)
   const [gone, setGone] = useState<string | null>(null)
+  // Los corazones tocados en esta mirada, con lo que eran antes: la portada se queda en su lugar (si
+  // no, todo se corre debajo del dedo) y se acomoda al cambiar de pestaña, abrir un título o volver a la app.
+  const [stay, setStay] = useState<Record<string, boolean>>({})
+  const [markFailed, setMarkFailed] = useState(false)
+  useEffect(() => {
+    const settle = () => setStay({})
+    document.addEventListener('visibilitychange', settle)
+    return () => document.removeEventListener('visibilitychange', settle)
+  }, [])
+
+  function toggleMark(t: Title) {
+    setMarkFailed(false)
+    setStay((s) => ({ [t.id]: !!t.wanted, ...s }))
+    setMark(t.id, !t.wanted).catch(() => setMarkFailed(true))
+  }
+
+  function openTab(next: typeof tab) {
+    setStay({})
+    setTab(next)
+  }
 
   function openScreen(show: () => void) {
     setGone(null)
+    setStay({})
     listScroll.current = window.scrollY
     show()
     window.scrollTo(0, 0)
@@ -63,7 +84,7 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
   const found = filtered?.filter((t) => matchesQuery(t, query))
   // "Vistas": la vista más reciente primero.
   const shown =
-    tab === 'watched' ? found?.sort((a, b) => (b.watchedAt ?? '').localeCompare(a.watchedAt ?? '')) : found && sortToWatch(found, filters.sort)
+    tab === 'watched' ? found?.sort((a, b) => (b.watchedAt ?? '').localeCompare(a.watchedAt ?? '')) : found && sortToWatch(found, filters.sort, (t) => stay[t.id] ?? !!t.wanted)
 
   const emptyText =
     tab === 'watched'
@@ -107,10 +128,10 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
         )}
       </div>
       <div className="segmented fit">
-        <button aria-pressed={tab === 'to_watch'} onClick={() => setTab('to_watch')}>
+        <button aria-pressed={tab === 'to_watch'} onClick={() => openTab('to_watch')}>
           Por ver
         </button>
-        <button aria-pressed={tab === 'watched'} onClick={() => setTab('watched')}>
+        <button aria-pressed={tab === 'watched'} onClick={() => openTab('watched')}>
           Vistas
         </button>
       </div>
@@ -154,6 +175,7 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
           <p>{emptyText}</p>
         ))}
       {gone && <p role="alert">{`«${gone}» ya no está en la lista`}</p>}
+      {markFailed && <p role="alert">No se pudo guardar. Probá de nuevo.</p>}
       <ul className="title-list poster-grid">
         {shown?.map((t) => (
           <li key={t.id}>
@@ -176,6 +198,13 @@ export function TitleList({ filters, onFiltersChange }: { filters: Filters; onFi
                 )}
               </PosterTile>
             </button>
+            {t.status === 'to_watch' && (
+              <button className="heart" aria-label={`Muchas ganas de ver ${t.title}`} aria-pressed={!!t.wanted} onClick={() => toggleMark(t)}>
+                <span>
+                  <Icon name="heart" size={20} />
+                </span>
+              </button>
+            )}
           </li>
         ))}
       </ul>
